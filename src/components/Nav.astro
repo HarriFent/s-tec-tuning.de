@@ -1,0 +1,39 @@
+---
+interface Props {
+	site: 'main' | 'chiptuning';
+	portalUrl: string;
+}
+
+const { site, portalUrl } = Astro.props;
+---
+
+<header
+	style="border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 10;"
+>
+	<div
+		style="max-width: 960px; margin: 0 auto; padding: 1rem 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;"
+	>
+		<a href="/" style="text-decoration: none; color: var(--text); font-weight: 700; font-size: 1.125rem;">
+			{site === 'main' ? 'S-TEC Tuning' : 'S-TEC Chiptuning'}
+		</a>
+		<nav style="display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center;">
+			{
+				site === 'chiptuning' ? (
+					<>
+						<a href="/">Start</a>
+						<a href="/stec-flasher">Stec-Flasher</a>
+					</>
+				) : (
+					<a href="/">Start</a>
+				)
+			}
+			{
+				portalUrl ? (
+					<a href={portalUrl} rel="noopener noreferrer">
+						Datei-Service
+					</a>
+				) : null
+			}
+		</nav>
+	</div>
+</header>

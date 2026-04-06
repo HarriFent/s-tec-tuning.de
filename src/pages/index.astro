@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const site = Astro.locals.site;
+const title = site === 'main' ? 'S-TEC Tuning' : 'S-TEC Chiptuning';
+const description =
+	site === 'main'
+		? 'S-TEC Tuning — Werkstatt & Leistungen.'
+		: 'S-TEC Chiptuning — Performance & Stec-Flasher Kompatibilität.';
+---
+
+<BaseLayout title={title} description={description}>
+	<h1>{title}</h1>
+	<p style="color: var(--muted); max-width: 42rem;">
+		{
+			site === 'main'
+				? 'Willkommen bei S-TEC Tuning. Wählen Sie im Menü weitere Bereiche oder den Datei-Service.'
+				: 'Willkommen bei S-TEC Chiptuning. Prüfen Sie die Stec-Flasher / AT-One Kompatibilität oder öffnen Sie den Datei-Service.'
+		}
+	</p>
+	{
+		site === 'chiptuning' ? (
+			<p style="margin-top: 1.5rem;">
+				<a href="/stec-flasher">→ Zur Stec-Flasher Kompatibilitätsprüfung</a>
+			</p>
+		) : null
+	}
+</BaseLayout>

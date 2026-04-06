@@ -1,0 +1,77 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { countItems } from '../../lib/compatibility';
+import { getDb } from '../../lib/db';
+import { getAdminToken } from '../../lib/config';
+
+let itemCount = 0;
+try {
+	itemCount = countItems(getDb());
+} catch {
+	itemCount = 0;
+}
+
+const hasToken = Boolean(getAdminToken());
+---
+
+<BaseLayout title="Kompatibilität synchronisieren" description="Admin: Autotuner-Daten importieren">
+	<h1>Kompatibilität synchronisieren</h1>
+	<p style="color: var(--muted);">
+		Aktuelle Einträge in der lokalen Datenbank: <strong>{itemCount}</strong>
+	</p>
+	{
+		!hasToken ? (
+			<p class="badge no" style="margin-top: 1rem;">
+				MARKETING_ADMIN_TOKEN ist nicht gesetzt — Sync ist deaktiviert.
+			</p>
+		) : (
+			<div class="card" style="margin-top: 1.5rem;">
+				<p style="margin: 0 0 1rem; color: var(--muted); font-size: 0.9rem;">
+					Der Vorgang kann einige Minuten dauern (Playwright + viele Seiten). Bitte nicht doppelt starten.
+				</p>
+				<button type="button" id="sync-btn">Jetzt synchronisieren</button>
+				<pre
+					id="sync-log"
+					style="margin-top: 1rem; padding: 1rem; background: var(--bg); border-radius: 8px; overflow: auto; font-size: 0.85rem; white-space: pre-wrap;"
+					hidden
+				/>
+			</div>
+		)
+	}
+</BaseLayout>
+
+{
+	hasToken ? (
+		<script>
+			const btn = document.getElementById('sync-btn') as HTMLButtonElement;
+			const logEl = document.getElementById('sync-log') as HTMLPreElement;
+			const token = prompt('Admin-Token eingeben:');
+			btn.addEventListener('click', async () => {
+				if (!token) {
+					alert('Kein Token.');
+					return;
+				}
+				btn.disabled = true;
+				logEl.hidden = false;
+				logEl.textContent = 'Synchronisation läuft …';
+				try {
+					const r = await fetch('/api/admin/sync', {
+						method: 'POST',
+						headers: {
+							Authorization: `Bearer ${token}`,
+						},
+					});
+					const j = await r.json();
+					logEl.textContent = JSON.stringify(j, null, 2);
+					if (r.ok) {
+						window.location.reload();
+					}
+				} catch (e) {
+					logEl.textContent = String(e);
+				} finally {
+					btn.disabled = false;
+				}
+			});
+		</script>
+	) : null
+}

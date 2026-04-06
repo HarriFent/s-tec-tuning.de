@@ -1,0 +1,205 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getMarketingDomainChiptuning } from '../lib/config';
+
+if (Astro.locals.site === 'main') {
+	const host = getMarketingDomainChiptuning();
+	if (host) {
+		return Astro.redirect(`https://${host}/stec-flasher`);
+	}
+}
+---
+
+<BaseLayout
+	title="Stec-Flasher Kompatibilität"
+	description="Prüfen Sie, ob Ihr Fahrzeug für den Stec-Flasher / AT-One unterstützt wird."
+>
+	<h1>Stec-Flasher</h1>
+	<p style="color: var(--muted); max-width: 42rem;">
+		Wählen Sie Marke, Modell, Version, Motor und Steuergerät. Die Liste stammt aus der Autotuner-Kompatibilitätsdatenbank
+		(nach erfolgreicher Synchronisation).
+	</p>
+
+	<div class="card" style="margin-top: 1.5rem;">
+		<div class="grid grid-cols-2" id="compat-form">
+			<div>
+				<label for="make">Marke</label>
+				<select id="make" name="make">
+					<option value="">— wählen —</option>
+				</select>
+			</div>
+			<div>
+				<label for="model">Modell</label>
+				<select id="model" name="model" disabled>
+					<option value="">— wählen —</option>
+				</select>
+			</div>
+			<div>
+				<label for="version">Version</label>
+				<select id="version" name="version" disabled>
+					<option value="">— wählen —</option>
+				</select>
+			</div>
+			<div>
+				<label for="engine">Motor</label>
+				<select id="engine" name="engine" disabled>
+					<option value="">— wählen —</option>
+				</select>
+			</div>
+			<div style="grid-column: 1 / -1;">
+				<label for="ecu">Steuergerät (ECU)</label>
+				<select id="ecu" name="ecu" disabled>
+					<option value="">— wählen —</option>
+				</select>
+			</div>
+		</div>
+		<p style="margin-top: 1.25rem;">
+			<button type="button" id="check-btn" disabled>Kompatibilität prüfen</button>
+		</p>
+		<div id="result" style="margin-top: 1.25rem;" hidden></div>
+	</div>
+</BaseLayout>
+
+<script>
+	const base = '';
+
+	function fillSelect(el: HTMLSelectElement, values: string[], placeholder: string) {
+		el.innerHTML = '';
+		const opt0 = document.createElement('option');
+		opt0.value = '';
+		opt0.textContent = placeholder;
+		el.appendChild(opt0);
+		for (const v of values) {
+			const o = document.createElement('option');
+			o.value = v;
+			o.textContent = v;
+			el.appendChild(o);
+		}
+	}
+
+	const makeEl = document.getElementById('make') as HTMLSelectElement;
+	const modelEl = document.getElementById('model') as HTMLSelectElement;
+	const versionEl = document.getElementById('version') as HTMLSelectElement;
+	const engineEl = document.getElementById('engine') as HTMLSelectElement;
+	const ecuEl = document.getElementById('ecu') as HTMLSelectElement;
+	const checkBtn = document.getElementById('check-btn') as HTMLButtonElement;
+	const resultEl = document.getElementById('result') as HTMLDivElement;
+
+	async function loadMakes() {
+		const r = await fetch(`${base}/api/compatibility/makes`);
+		const j = (await r.json()) as { makes?: string[]; error?: string };
+		if (!r.ok) throw new Error(j.error ?? 'Fehler');
+		fillSelect(makeEl, j.makes ?? [], '— Marke —');
+	}
+
+	makeEl.addEventListener('change', async () => {
+		modelEl.disabled = !makeEl.value;
+		versionEl.disabled = true;
+		engineEl.disabled = true;
+		ecuEl.disabled = true;
+		fillSelect(modelEl, [], '— Modell —');
+		fillSelect(versionEl, [], '— Version —');
+		fillSelect(engineEl, [], '— Motor —');
+		fillSelect(ecuEl, [], '— ECU —');
+		checkBtn.disabled = true;
+		resultEl.hidden = true;
+		if (!makeEl.value) return;
+		const r = await fetch(`${base}/api/compatibility/models?make=${encodeURIComponent(makeEl.value)}`);
+		const j = (await r.json()) as { models?: string[] };
+		fillSelect(modelEl, j.models ?? [], '— Modell —');
+		modelEl.disabled = false;
+	});
+
+	modelEl.addEventListener('change', async () => {
+		versionEl.disabled = !modelEl.value;
+		engineEl.disabled = true;
+		ecuEl.disabled = true;
+		fillSelect(versionEl, [], '— Version —');
+		fillSelect(engineEl, [], '— Motor —');
+		fillSelect(ecuEl, [], '— ECU —');
+		checkBtn.disabled = true;
+		resultEl.hidden = true;
+		if (!makeEl.value || !modelEl.value) return;
+		const r = await fetch(
+			`${base}/api/compatibility/versions?make=${encodeURIComponent(makeEl.value)}&model=${encodeURIComponent(modelEl.value)}`,
+		);
+		const j = (await r.json()) as { versions?: string[] };
+		fillSelect(versionEl, j.versions ?? [], '— Version —');
+		versionEl.disabled = false;
+	});
+
+	versionEl.addEventListener('change', async () => {
+		ecuEl.disabled = true;
+		fillSelect(engineEl, [], '— Motor —');
+		fillSelect(ecuEl, [], '— ECU —');
+		checkBtn.disabled = true;
+		resultEl.hidden = true;
+		if (!makeEl.value || !modelEl.value) return;
+		const r = await fetch(
+			`${base}/api/compatibility/engines?make=${encodeURIComponent(makeEl.value)}&model=${encodeURIComponent(modelEl.value)}&version=${encodeURIComponent(versionEl.value)}`,
+		);
+		const j = (await r.json()) as { engines?: string[] };
+		fillSelect(engineEl, j.engines ?? [], '— Motor —');
+		engineEl.disabled = false;
+	});
+
+	engineEl.addEventListener('change', async () => {
+		ecuEl.disabled = !engineEl.value;
+		fillSelect(ecuEl, [], '— ECU —');
+		checkBtn.disabled = true;
+		resultEl.hidden = true;
+		if (!makeEl.value || !modelEl.value || !engineEl.value) return;
+		const r = await fetch(
+			`${base}/api/compatibility/ecus?make=${encodeURIComponent(makeEl.value)}&model=${encodeURIComponent(modelEl.value)}&version=${encodeURIComponent(versionEl.value)}&engine=${encodeURIComponent(engineEl.value)}`,
+		);
+		const j = (await r.json()) as { ecus?: string[] };
+		fillSelect(ecuEl, j.ecus ?? [], '— ECU —');
+		ecuEl.disabled = false;
+	});
+
+	ecuEl.addEventListener('change', () => {
+		checkBtn.disabled = !(makeEl.value && modelEl.value && engineEl.value && ecuEl.value);
+	});
+
+	checkBtn.addEventListener('click', async () => {
+		resultEl.hidden = true;
+		const params = new URLSearchParams({
+			manufacturer: makeEl.value,
+			model: modelEl.value,
+			version: versionEl.value,
+			engine: engineEl.value,
+			ecu: ecuEl.value,
+		});
+		const r = await fetch(`${base}/api/compatibility/match?${params}`);
+		const j = (await r.json()) as {
+			supported?: boolean;
+			row?: Record<string, string>;
+			error?: string;
+		};
+		if (!r.ok) {
+			resultEl.innerHTML = `<p class="badge no">Fehler: ${j.error ?? r.status}</p>`;
+			resultEl.hidden = false;
+			return;
+		}
+		if (j.supported && j.row) {
+			resultEl.innerHTML = `
+				<p class="badge ok">Unterstützt</p>
+				<dl style="margin: 1rem 0 0; display: grid; gap: 0.35rem; font-size: 0.9rem;">
+					<dt style="color: var(--muted);">Leistung</dt><dd>${j.row.power ?? '—'}</dd>
+					<dt style="color: var(--muted);">Drehmoment</dt><dd>${j.row.torque ?? '—'}</dd>
+					<dt style="color: var(--muted);">Kraftstoff</dt><dd>${j.row.fuel ?? '—'}</dd>
+					<dt style="color: var(--muted);">ECU Hersteller</dt><dd>${j.row.ecu_manufacturer ?? '—'}</dd>
+					<dt style="color: var(--muted);">MCU</dt><dd>${j.row.mcu ?? '—'}</dd>
+				</dl>
+			`;
+		} else {
+			resultEl.innerHTML = `<p class="badge no">Kein Treffer in der aktuellen Liste</p>`;
+		}
+		resultEl.hidden = false;
+	});
+
+	loadMakes().catch(() => {
+		resultEl.innerHTML = `<p class="badge no">Datenbank leer oder nicht erreichbar. Bitte zuerst synchronisieren (Admin).</p>`;
+		resultEl.hidden = false;
+	});
+</script>
